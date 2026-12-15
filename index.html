@@ -1770,9 +1770,11 @@ function useSpy() {
 const CAM = { tx: 0, tz: 0, x: 0, z: 0, yaw: 0, yawT: 0, dist: 20, distT: 20, minD: 6, maxD: 40, shake: 0 };
 function camHome(snap) {
   const asp = innerWidth / Math.max(1, innerHeight);
-  const need = Math.max(ISL.hh * 2 + 2, (ISL.hw * 2 + 2) / Math.max(0.6, asp));
-  CAM.distT = Math.max(9, need * 1.2); CAM.maxD = Math.max(CAM.distT * 1.7, 26); CAM.minD = 4;
-  CAM.tx = 0; CAM.tz = 0; CAM.yawT = Math.round(CAM.yawT / (Math.PI / 4)) * (Math.PI / 4);
+  // вид сверху: всё поле целиком в кадре
+  const need = Math.max(ISL.hh * 2 + 2.5, (ISL.hw * 2 + 2.5) / Math.max(0.5, asp));
+  CAM.distT = Math.max(9, need / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.2);
+  CAM.homeD = CAM.distT; CAM.maxD = Math.max(CAM.distT * 1.7, 26); CAM.minD = 4;
+  CAM.tx = 0; CAM.tz = 0; CAM.yawT = 0;
   if (snap) { CAM.x = 0; CAM.z = 0; CAM.dist = CAM.distT; CAM.yaw = CAM.yawT; }
 }
 function camUpdate(dt) {
@@ -1793,8 +1795,8 @@ function camUpdate(dt) {
   const k = 1 - Math.exp(-dt * 9);
   CAM.x += (CAM.tx - CAM.x) * k; CAM.z += (CAM.tz - CAM.z) * k;
   CAM.dist += (CAM.distT - CAM.dist) * k; CAM.yaw += (CAM.yawT - CAM.yaw) * k;
-  const zn = (CAM.dist - CAM.minD) / Math.max(1, CAM.maxD - CAM.minD);
-  const pitch = 0.5 + 0.45 * Math.min(1, Math.max(0, zn)); // ближе — ниже угол, сбоку; дальше — сверху
+  const zn = (CAM.dist - CAM.minD) / Math.max(1, (CAM.homeD || CAM.maxD) - CAM.minD);
+  const pitch = 0.5 + 0.6 * Math.min(1, Math.max(0, zn)) ** 1.6; // ближе — сбоку, на обычном расстоянии — почти сверху
   const hz = Math.cos(pitch) * CAM.dist;
   camera.position.set(CAM.x + Math.sin(CAM.yaw) * hz, Math.sin(pitch) * CAM.dist, CAM.z + Math.cos(CAM.yaw) * hz);
   if (CAM.shake > 0.005) { camera.position.x += rnd(-1, 1) * CAM.shake; camera.position.y += rnd(-1, 1) * CAM.shake; CAM.shake *= Math.exp(-dt * 6); } else CAM.shake = 0;
